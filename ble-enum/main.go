@@ -1,3 +1,5 @@
+//go:build linux
+
 package main
 
 import (
@@ -271,7 +273,12 @@ func dumpGATT(ctx context.Context, addr string, readDelay time.Duration, noRead 
 	}
 	defer client.CancelConnection()
 
-	fmt.Printf("[+] Connected!\n\n")
+	// Request maximum MTU to avoid truncated reads
+	if mtu, err := client.ExchangeMTU(512); err == nil {
+		fmt.Printf("[+] Connected! (MTU: %d)\n\n", mtu)
+	} else {
+		fmt.Printf("[+] Connected! (MTU negotiation failed, using default)\n\n")
+	}
 
 	profile, err := client.DiscoverProfile(true)
 	if err != nil {
@@ -316,7 +323,8 @@ func dumpGATT(ctx context.Context, addr string, readDelay time.Duration, noRead 
 			if !noRead && char.Property&ble.CharRead != 0 {
 				time.Sleep(readDelay)
 
-				data, err := client.ReadCharacteristic(char)
+				// Use ReadLongCharacteristic to handle values longer than MTU
+				data, err := client.ReadLongCharacteristic(char)
 				if err != nil {
 					reason := classifyATTError(err.Error())
 					fmt.Printf("    READ: %s\n", reason)
@@ -375,7 +383,19 @@ func dumpGATT(ctx context.Context, addr string, readDelay time.Duration, noRead 
 					name = shortUUID(r.uuid)
 				}
 				if r.data != nil {
-					fmt.Printf("    0x%04X  %-24s  (%d bytes)\n", r.handle, name, len(r.data))
+					// Show ASCII inline if all bytes are printable
+					ascii := true
+					for _, b := range r.data {
+						if b < 32 || b > 126 {
+							ascii = false
+							break
+						}
+					}
+					if ascii && len(r.data) > 0 {
+						fmt.Printf("    0x%04X  %-24s  %q\n", r.handle, name, string(r.data))
+					} else {
+						fmt.Printf("    0x%04X  %-24s  (%d bytes)  %s\n", r.handle, name, len(r.data), hex.EncodeToString(r.data))
+					}
 				} else {
 					fmt.Printf("    0x%04X  %-24s  (empty)\n", r.handle, name)
 				}
