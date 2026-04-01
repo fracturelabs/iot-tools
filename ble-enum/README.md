@@ -41,7 +41,7 @@ sudo ./ble-enum -b DE:AD:BE:EF:CA:FE -delay 500ms
 sudo ./ble-enum -b DE:AD:BE:EF:CA:FE -hci 1
 ```
 
-Requires `sudo` for raw HCI socket access.
+Requires `sudo` for raw HCI socket access. **Linux only** — the raw HCI backend does not support macOS or Windows.
 
 ## Features
 
