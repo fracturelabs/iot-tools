@@ -1,0 +1,5 @@
+# Compiled binary
+ble-enum
+
+# Test output / GATT dumps
+*.txt
